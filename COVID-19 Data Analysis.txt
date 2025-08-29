@@ -1,0 +1,82 @@
+import sqlite3
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Step 1: Connect to SQLite Database
+db_name = "andhra_covid19_data.db"  # Database file
+conn = sqlite3.connect(db_name)
+cursor = conn.cursor()
+
+# Step 2: Create a Table (if not already exists)
+create_table_query = """
+CREATE TABLE IF NOT EXISTS covid_data (
+    date TEXT,
+    city TEXT,
+    confirmed INTEGER,
+    deaths INTEGER,
+    recovered INTEGER
+);
+"""
+cursor.execute(create_table_query)
+
+# Step 3: Insert Sample Data (Skip if data is already in DB)
+# Sample data insertion
+data = [
+    ("2021-06-01", "Visakhapatnam", 450, 5, 420),
+    ("2021-06-01", "Vijayawada", 380, 3, 350),
+    ("2021-06-01", "Tirupati", 320, 2, 300),
+    ("2021-06-01", "Guntur", 290, 4, 270),
+    ("2021-06-01", "Kakinada", 200, 1, 190),
+    ("2021-06-02", "Visakhapatnam", 480, 6, 440),
+    ("2021-06-02", "Vijayawada", 390, 5, 360),
+    ("2021-06-02", "Tirupati", 330, 3, 310),
+    ("2021-06-02", "Guntur", 300, 5, 280),
+    ("2021-06-02", "Kakinada", 210, 2, 200),
+]
+cursor.executemany("INSERT INTO covid_data VALUES (?, ?, ?, ?, ?)", data)
+conn.commit()
+
+# Step 4: Query Data using SQL
+query = """
+SELECT 
+    date,
+    city,
+    SUM(confirmed) AS total_confirmed,
+    SUM(deaths) AS total_deaths,
+    SUM(recovered) AS total_recovered
+FROM covid_data
+GROUP BY date, city;
+"""
+df = pd.read_sql_query(query, conn)
+
+# Step 5: Data Analysis and Visualization
+print("Top 5 rows of the data:")
+print(df.head())
+
+# Line plot: Total Confirmed Cases over Time for Each City
+plt.figure(figsize=(12, 6))
+sns.lineplot(data=df, x="date", y="total_confirmed", hue="city", marker="o")
+plt.title("COVID-19: Total Confirmed Cases Over Time in Andhra Pradesh Cities")
+plt.xlabel("Date")
+plt.ylabel("Confirmed Cases")
+plt.xticks(rotation=45)
+plt.legend(title="City")
+plt.tight_layout()
+plt.show()
+
+# Bar plot: Total Deaths by City
+plt.figure(figsize=(10, 6))
+latest_date = df['date'].max()
+latest_data = df[df['date'] == latest_date]
+
+sns.barplot(data=latest_data, x="city", y="total_deaths", palette="Reds")
+plt.title(f"COVID-19: Total Deaths by City (as of {latest_date})")
+plt.xlabel("City")
+plt.ylabel("Total Deaths")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+
+# Step 6: Close the Connection
+conn.close()
